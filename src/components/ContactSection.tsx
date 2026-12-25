@@ -10,6 +10,7 @@ export function ContactSection() {
   const [projectType, setProjectType] = useState('Full-Stack Web App');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
   const copyEmail = async () => {
@@ -18,17 +19,49 @@ export function ContactSection() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.includes('@') || !message.trim()) {
       setError('Please fill in your name, valid email, and project details.');
       return;
     }
     setError('');
-    setSubmitted(true);
-    setName('');
-    setEmail('');
-    setMessage('');
+    setSending(true);
+
+    try {
+      const res = await fetch(`https://formsubmit.co/ajax/${EMAIL}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          projectType,
+          message: message.trim(),
+          _subject: `New Portfolio Inquiry: ${projectType} from ${name.trim()}`,
+          _captcha: 'false',
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to send message. Please email directly.');
+      }
+
+      setSubmitted(true);
+      setName('');
+      setEmail('');
+      setMessage('');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Could not send message. Please email ${EMAIL} directly.`
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -127,10 +160,11 @@ export function ContactSection() {
                 {error && <p className="text-xs font-medium text-red-600">{error}</p>}
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500"
+                  disabled={sending}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
                 >
                   <Send className="h-4 w-4" />
-                  <span>Send Project Inquiry</span>
+                  <span>{sending ? 'Sending...' : 'Send Project Inquiry'}</span>
                 </button>
               </>
             )}
